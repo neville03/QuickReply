@@ -19,4 +19,21 @@ CALLS = []; rule = () => [400, { error: { code: 400, message: 'API key not valid
 let err = ''; try { await ask('t', { system: 's', input: 'x' }); } catch (x) { err = x.message; }
 check('a bad key stops at once, with the reason in the log', CALLS.length === 1 && /API key not valid/.test(err), { CALLS, err });
 
+DEPS.sleep = async () => { };
+delete process.env.GEMINI_MODEL; CALLS = [];
+rule = m => m === 'gemini-flash-lite-latest' ? [200, good] : m === 'gemini-2.5-flash' ? [404, {}] : [503, { error: { code: 503, message: 'The model is overloaded. Please try again later.' } }];
+check('Google busy: wait once, then try the next model', (await ask('t', { system: 's', input: 'x' })).ok === 1 && CALLS.map(c => c.model).join() === 'gemini-2.5-flash,gemini-flash-latest,gemini-flash-latest,gemini-flash-lite-latest', CALLS.map(c => c.model));
+
+// Gemini down for good, Groq takes text; a retired Groq model falls through
+process.env.GROQ_API_KEY = 'q'; const GQ = [];
+const gfetch = DEPS.fetch;
+DEPS.fetch = async (url, o) => {
+  if (!url.includes('groq.com')) return new Response(JSON.stringify({ error: { code: 503 } }), { status: 503 });
+  const b = JSON.parse(o.body); GQ.push(b.model);
+  if (b.model === 'openai/gpt-oss-120b') return new Response(JSON.stringify({ error: { message: 'The model `openai/gpt-oss-120b` does not exist', code: 'model_not_found' } }), { status: 404 });
+  return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":2}' } }] }));
+};
+check('Gemini down: Groq answers, past a retired Groq model', (await ask('t', { system: 's', input: 'x' })).ok === 2 && GQ.join() === 'openai/gpt-oss-120b,llama-3.3-70b-versatile', GQ);
+DEPS.fetch = gfetch; delete process.env.GROQ_API_KEY;
+
 console.log('\n' + (n - fails) + ' of ' + n + ' passed'); if (fails) process.exit(1);
