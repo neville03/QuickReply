@@ -41,7 +41,15 @@ WasenderAPI links a normal WhatsApp number by QR code, like WhatsApp Web. When `
 3. In Vercel, add `WASENDER_API_KEY` (the session's API key) and `WASENDER_WEBHOOK_SECRET`, plus `OWNER_WA`, `GEMINI_API_KEY`, the two Supabase values, `SHEET_KEY`, `PUBLIC_URL` and `CRON_SECRET` from the table below. The `WHATSAPP_*` Meta values are not needed. Redeploy.
 4. From the owner's phone (a different number from the linked one), send "hi" to the linked number and follow the setup.
 
-Keep the number safe: QuickReply only answers people who wrote first and spaces its messages out, but a number linked this way can still be banned by WhatsApp. Use a spare number for demos, not one you can't lose.
+Keeping the number safe (`lib/safety.js`). A number linked this way can still be banned by WhatsApp, so on WasenderAPI QuickReply:
+
+- only answers people who wrote first, and spaces messages at least 1.2 seconds apart;
+- shows "typing" and pauses 3 to 6 seconds before each reply to a customer, like a person would;
+- does not send follow-ups on its own: the owner sends *follow up*, at most `FOLLOW_MAX_DAY` a day (default 10). `FOLLOWUPS=auto` makes the evening run send them too;
+- stops answering customers after `WS_DAILY_MAX` messages in a day (default 300; use a lower number for a new number), tells the owner once, and lists who is waiting in the report;
+- when someone says "stop" (or "don't message me", in English, Luganda or Swahili), says goodbye once and never follows up with them again.
+
+Use a dedicated number (a spare SIM with WhatsApp Business), turn off the WhatsApp Business app's own greeting and away messages, and keep the phone charged and online.
 
 ## Setting it up for a demo
 

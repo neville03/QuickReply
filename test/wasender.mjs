@@ -6,13 +6,14 @@ delete process.env.WHATSAPP_PROVIDER;
 const { default: webhook } = await import('../api/webhook.js');
 
 let n = 0, fails = 0; const check = (name, ok, got) => { n++; if (ok) console.log('ok  ', name); else { fails++; console.log('FAIL', name, '->', JSON.stringify(got).slice(0, 400)); } };
-DEPS.store = new Map(); let NOW = Date.parse('2026-12-28T09:00:00Z'); DEPS.now = () => NOW;
+DEPS.store = new Map(); const PAUSES = []; DEPS.sleep = async ms => { PAUSES.push(ms); }; let NOW = Date.parse('2026-12-28T09:00:00Z'); DEPS.now = () => NOW;
 const SENT = [], CALLS = [];
 DEPS.fetch = async (url, o = {}) => {
   CALLS.push({ url, o });
   if (url.endsWith('/api/send-message')) { const b = JSON.parse(o.body); if (o.headers.Authorization !== 'Bearer wk') return new Response('{}', { status: 401 }); SENT.push(b); return new Response('{"success":true,"data":{"msgId":1}}'); }
   if (url.endsWith('/api/decrypt-media')) return new Response(JSON.stringify({ success: true, publicUrl: 'https://files.test/x.jpg' }));
   if (url === 'https://files.test/x.jpg') return new Response(Buffer.from('img'), { headers: { 'content-type': 'image/jpeg' } });
+  if (url.endsWith('/api/send-presence-update')) return new Response('{"success":true}');
   if (url.includes('/api/pn-from-lid/')) return new Response(JSON.stringify({ success: true, data: { pn: '256772999999@s.whatsapp.net' } }));
   throw new Error('unexpected ' + url);
 };
@@ -21,6 +22,7 @@ DEPS.ai = (task, input, files) => {
   AI.push({ task, files });
   if (task === 'setup') return { profile: { name: 'Amber Scents', products: [{ name: 'Oud Royale 50ml', price: 95000 }], momo: [{ network: 'MTN', number: '0772000000' }] }, missing: [] };
   if (task === 'customer') return files.length ? { reply: 'Thank you, the shop will confirm shortly.', stage: 'paid_claimed', payment: { tid: '81234567890', amount: 95000 } } : { reply: 'Oud Royale 50ml is UGX 95,000.', stage: 'priced', products: ['Oud Royale 50ml'] };
+  if (task === 'follow') return { text: 'Still thinking about Oud Royale? I can keep one for you.' };
   return {};
 };
 let id = 0;
@@ -44,5 +46,37 @@ await post(ev({ conversation: 'my own reply' }, { remoteJid: '256772111111@s.wha
 await post(ev({ conversation: 'group chat' }, { remoteJid: '1203630@g.us' }));
 await post({ event: 'messages.update', data: {} });
 check('the shop\'s own messages, groups and other events are ignored', SENT.length === before);
+
+
+// the safety rules for a QR-linked number
+const typing = CALLS.filter(c => c.url.endsWith('/send-presence-update'));
+check('customers see "typing" and a 3 to 6 second pause before each reply; the owner does not', typing.length === 3 && PAUSES.length === 3 && PAUSES.every(ms => ms >= 3000 && ms <= 6000), { t: typing.length, PAUSES });
+
+await post(ev({ conversation: 'STOP' }, { remoteJid: '256772999999@s.whatsapp.net' }));
+check('"stop": one polite goodbye, and the chat is marked', /will not message you again/.test(to('256772999999').slice(-1)[0]) && DEPS.store.get('chat:ws:256772999999').optout);
+
+for (const w of ['256772555551', '256772555552']) await post(ev({ conversation: 'How much is Oud Royale?' }, { remoteJid: w + '@s.whatsapp.net' }));
+NOW += 3 * 3600e3;
+process.env.FOLLOW_MAX_DAY = '1';
+await post(ev({ conversation: 'follow up' }, { remoteJid: '256700000001@s.whatsapp.net' }));
+const fol = ['256772555551', '256772555552', '256772999999'].map(w => to(w).filter(t => /keep one/.test(t)).length);
+check('follow-ups: at most FOLLOW_MAX_DAY a day, and never to someone who said stop', fol[0] + fol[1] === 1 && fol[2] === 0, fol);
+await post(ev({ conversation: 'follow up' }, { remoteJid: '256700000001@s.whatsapp.net' }));
+check('the owner is told when the follow-up limit is reached', /follow-up limit \(1\) is reached/.test(to('256700000001').slice(-1)[0]), to('256700000001').slice(-1));
+
+const { default: cron } = await import('../api/cron.js'); delete process.env.FOLLOW_MAX_DAY; NOW += 24 * 3600e3;
+for (const w of ['256772555553']) await post(ev({ conversation: 'Price of Oud Royale?' }, { remoteJid: w + '@s.whatsapp.net' }));
+NOW += 3 * 3600e3; const s0 = SENT.length;
+const cres = { headers: {}, setHeader() { }, end(b) { this.body = b; } }; await cron({ headers: {} }, cres);
+check('the evening run sends the report but no automatic follow-ups on WasenderAPI', SENT.length === s0 + 1 && SENT.slice(-1)[0].to === '+256700000001' && /"followed":0/.test(cres.body), SENT.slice(s0));
+
+process.env.WS_DAILY_MAX = String(DEPS.store.get('shop:ws').sent.n);
+const o0 = to('256700000001').length;
+await post(ev({ conversation: 'Hello?' }, { remoteJid: '256772666661@s.whatsapp.net' }));
+await post(ev({ conversation: 'Hello?' }, { remoteJid: '256772666662@s.whatsapp.net' }));
+check('past the daily limit customers are not answered, and the owner is told once', to('256772666661').length === 0 && to('256772666662').length === 0 && to('256700000001').length === o0 + 1 && /limit/.test(to('256700000001').slice(-1)[0]), to('256700000001').slice(o0));
+await post(ev({ conversation: 'report' }, { remoteJid: '256700000001@s.whatsapp.net' }));
+check('the report lists who is waiting', /2 waiting for you/.test(to('256700000001').slice(-1)[0]), to('256700000001').slice(-1));
+delete process.env.WS_DAILY_MAX;
 
 console.log('\n' + (n - fails) + ' of ' + n + ' passed'); if (fails) process.exit(1);
