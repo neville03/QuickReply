@@ -50,6 +50,7 @@ check('OK saves the shop', shop().profile && shop().profile.name === 'Amber Scen
 // 2. a customer asks, gets a price, agrees, pays with a screenshot
 await handle([msg(BRENDA, 'Hello, do you have Oud Royale 50ml? How much?', { name: 'Brenda' })]);
 check('the customer gets an answer from the shop\'s profile', /95,000/.test(lastTo(BRENDA)) && /Oud Royale 50ml: UGX 95,000/.test(AI.slice(-1)[0].system) && /NEVER say the payment is confirmed/.test(AI.slice(-1)[0].system), lastTo(BRENDA));
+check('the agent is told the MoMo registered name and to give it with the number', /MTN 0772000000 · registered name: Amber Scents\n/.test(AI.slice(-1)[0].system) && /WITH the registered name/.test(AI.slice(-1)[0].system), AI.slice(-1)[0].system.slice(0, 600));
 NOW += 60e3; await handle([msg(BRENDA, 'Delivery to Ntinda please')]);
 NOW += 5 * 60e3; await handle([msg(BRENDA, '', { type: 'image', mediaId: 'MED1', mime: 'image/jpeg' })]);
 const cb = DEPS.store.get('chat:P1:' + BRENDA);
