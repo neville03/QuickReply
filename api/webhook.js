@@ -3,6 +3,7 @@
 //   POST signed with the app secret (X-Hub-Signature-256)
 // Messages from OWNER_WA go to the owner's assistant; everyone else is a customer.
 import { sigOk, parse, sendText, PHONE_ID } from '../lib/wa.js';
+import { wsOn, wsSigOk, wsParse } from '../lib/wasender.js';
 import { digits } from '../lib/deps.js';
 import { loadShop, saveShop } from '../lib/shop.js';
 import { handleCustomer } from '../lib/customer.js';
@@ -20,16 +21,17 @@ export default async function handler(req, res) {
   let raw;
   if (typeof req.rawBody === 'string' || Buffer.isBuffer(req.rawBody)) raw = Buffer.from(req.rawBody);
   else { const ch = []; for await (const c of req) ch.push(Buffer.from(c)); raw = Buffer.concat(ch); }
-  if (!sigOk(raw, req.headers['x-hub-signature-256'], process.env.WHATSAPP_APP_SECRET)) return send(res, 401, { error: 'Bad signature' });
+  const ws = wsOn() && !req.headers['x-hub-signature-256'];
+  if (ws ? !wsSigOk(req.headers['x-webhook-signature']) : !sigOk(raw, req.headers['x-hub-signature-256'], process.env.WHATSAPP_APP_SECRET)) return send(res, 401, { error: 'Bad signature' });
   let body; try { body = JSON.parse(raw.toString('utf8') || '{}'); } catch (x) { return send(res, 400, { error: 'Not JSON' }); }
-  try { await handle(parse(body)); } catch (x) { console.error('webhook failed', x); }
+  try { await handle(ws ? await wsParse(body) : parse(body)); } catch (x) { console.error('webhook failed', x); }
   return send(res, 200, { ok: true });   // always 200 once signed, or Meta sends it again
 }
 
 export async function handle(msgs) {
   const owner = digits(process.env.OWNER_WA);
   for (const m of msgs) {
-    const shop = await loadShop(m.pid || PHONE_ID());
+    const shop = await loadShop(wsOn() ? 'ws' : m.pid || PHONE_ID());
     if (shop.seen.includes(m.id)) continue;                  // Meta can deliver the same message twice
     shop.seen = shop.seen.concat([m.id]).slice(-300);
     const isOwner = owner && digits(m.from) === owner;

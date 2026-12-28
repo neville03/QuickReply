@@ -26,10 +26,22 @@ Plain Node.js on Vercel, no framework and no dependencies.
 | `lib/follow.js` | One follow-up per quiet lead, inside WhatsApp's free 24-hour window. |
 | `api/cron.js` | 8 pm Kampala: follow-ups, then the report to the owner. |
 | `api/sheet.js` | The sales sheet as CSV. |
+| `lib/wasender.js` | WasenderAPI: the same sending and receiving on a QR-linked number. |
 | `lib/ai.js` | Gemini (also reads photos, screenshots and voice notes); Groq as a fallback for text. |
 | `lib/db.js` | One Supabase table, `qr_kv` (see `schema.sql`). |
 
 Tests: `npm test` plays a whole day at a shop with WhatsApp, the AI and the store simulated.
+
+## Running it on WasenderAPI (while Meta is paused)
+
+WasenderAPI links a normal WhatsApp number by QR code, like WhatsApp Web. When `WASENDER_API_KEY` is set, QuickReply sends and receives through it instead of Meta (set `WHATSAPP_PROVIDER=meta` to go back).
+
+1. In WasenderAPI, create a session for the shop's number and scan the QR code with that phone (WhatsApp › Linked devices).
+2. In the session's settings, set the webhook URL to `https://<your-vercel-address>/api/webhook`, turn on the event **messages.received** (and **messages.upsert** if offered), and copy the webhook secret.
+3. In Vercel, add `WASENDER_API_KEY` (the session's API key) and `WASENDER_WEBHOOK_SECRET`, plus `OWNER_WA`, `GEMINI_API_KEY`, the two Supabase values, `SHEET_KEY`, `PUBLIC_URL` and `CRON_SECRET` from the table below. The `WHATSAPP_*` Meta values are not needed. Redeploy.
+4. From the owner's phone (a different number from the linked one), send "hi" to the linked number and follow the setup.
+
+Keep the number safe: QuickReply only answers people who wrote first and spaces its messages out, but a number linked this way can still be banned by WhatsApp. Use a spare number for demos, not one you can't lose.
 
 ## Setting it up for a demo
 
