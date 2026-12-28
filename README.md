@@ -1,0 +1,61 @@
+# QuickReply
+
+A WhatsApp sales agent for small businesses in Uganda. It:
+
+- answers every customer on the shop's own WhatsApp number, day and night, using only the shop's own prices and details;
+- follows up once on customers who asked but went quiet;
+- passes anything it can't answer (discounts, big orders, complaints) to the owner, and sends the owner's answer back;
+- reads payment screenshots and payment messages from customers, and never says a payment is confirmed until the owner's own MoMo messages show it;
+- checks the owner's pasted MoMo messages against those payments by transaction ID, and flags money with no order and orders with no money;
+- sends the owner a report every evening (who wrote, who bought, most-asked products, what needs them), and answers questions like "who hasn't paid?";
+- keeps a sales sheet that opens in Excel or Google Sheets.
+
+The owner sets everything up by chatting on WhatsApp: send the price list (text or a photo), location, delivery fees and MoMo number, then reply OK.
+
+## How it is built
+
+Plain Node.js on Vercel, no framework and no dependencies.
+
+| File | What it does |
+|---|---|
+| `api/webhook.js` | Meta calls it for every message. Messages from `OWNER_WA` go to the owner's assistant; everyone else is a customer. |
+| `lib/customer.js` | The sales agent. |
+| `lib/owner.js` | The owner's assistant: setup, `#3 answer`, report, follow up, MoMo check, sheet, questions. |
+| `lib/recon.js` | Matches pasted MoMo messages to customers' payments. |
+| `lib/report.js` | The evening report. |
+| `lib/follow.js` | One follow-up per quiet lead, inside WhatsApp's free 24-hour window. |
+| `api/cron.js` | 8 pm Kampala: follow-ups, then the report to the owner. |
+| `api/sheet.js` | The sales sheet as CSV. |
+| `lib/ai.js` | Gemini (also reads photos, screenshots and voice notes); Groq as a fallback for text. |
+| `lib/db.js` | One Supabase table, `qr_kv` (see `schema.sql`). |
+
+Tests: `npm test` plays a whole day at a shop with WhatsApp, the AI and the store simulated.
+
+## Setting it up for a demo
+
+1. **Supabase.** Create a new project for QuickReply. In the SQL editor, run `schema.sql`. Copy the project URL and the service role key.
+2. **Vercel.** Import this repository as a new project and add these environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `WHATSAPP_TOKEN` | The access token from the Meta app's WhatsApp › API Setup page (it lasts 24 hours; use a System User token later) |
+   | `WHATSAPP_PHONE_ID` | The Phone number ID on the same page |
+   | `WHATSAPP_APP_SECRET` | App settings › Basic › App secret |
+   | `WHATSAPP_VERIFY_TOKEN` | Any password you make up |
+   | `OWNER_WA` | The owner's WhatsApp number, digits only, e.g. 2567XXXXXXXX |
+   | `GEMINI_API_KEY` | Gemini key (and/or `GROQ_API_KEY`) |
+   | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | From step 1 |
+   | `SHEET_KEY` | Any long random text: the password in the sales sheet link |
+   | `PUBLIC_URL` | The Vercel address, e.g. https://quickreply.vercel.app |
+   | `CRON_SECRET` | Any long random text |
+
+3. **Meta.** In the app: WhatsApp › Configuration › Webhook. Callback URL `https://<your-vercel-address>/api/webhook`, verify token = `WHATSAPP_VERIFY_TOKEN`. Then subscribe to the **messages** field.
+4. **Who can take part.** Meta's test number only talks to numbers on its list (up to 5). Add the owner's phone and each phone that will play a customer in WhatsApp › API Setup, and enter the codes they receive.
+5. **Try it.** From the owner's phone, send "hi" to the test number and follow the setup. Then message the number from a customer phone, or send `#customer` from the owner's phone to play a customer (`#owner` to come back).
+
+## Known limits of this demo
+
+- One shop per deployment, and the owner talks to the shop's own number. The product will give owners a separate QuickReply number.
+- Messages the shop starts more than 24 hours after a customer's last message need Meta-approved templates; the demo only follows up inside the 24 hours.
+- Two messages arriving at exactly the same moment can overwrite each other's notes; fine for a demo, to be fixed before real shops use it.
+- QuickBooks comes later; the sales sheet is the first step.
