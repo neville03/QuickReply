@@ -50,7 +50,8 @@ check('the shop\'s own messages, groups and other events are ignored', SENT.leng
 
 // the safety rules for a QR-linked number
 const typing = CALLS.filter(c => c.url.endsWith('/send-presence-update'));
-check('customers see "typing" and a 3 to 6 second pause before each reply; the owner does not', typing.length === 3 && PAUSES.length === 3 && PAUSES.every(ms => ms >= 3000 && ms <= 6000), { t: typing.length, PAUSES });
+const human = PAUSES.filter(ms => ms >= 2000);   // the rest are the 1.2-second gaps between any two messages
+check('customers see "typing" and a 3 to 6 second pause before each reply; the owner does not', typing.length === 3 && human.length === 3 && human.every(ms => ms <= 6000) && typing.every(c => JSON.parse(c.o.body).delayMs >= 3000), { t: typing.length, PAUSES });
 
 await post(ev({ conversation: 'STOP' }, { remoteJid: '256772999999@s.whatsapp.net' }));
 check('"stop": one polite goodbye, and the chat is marked', /will not message you again/.test(to('256772999999').slice(-1)[0]) && DEPS.store.get('chat:ws:256772999999').optout);
