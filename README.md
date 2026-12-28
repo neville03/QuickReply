@@ -27,10 +27,21 @@ Plain Node.js on Vercel, no framework and no dependencies.
 | `api/cron.js` | 8 pm Kampala: follow-ups, then the report to the owner. |
 | `api/sheet.js` | The sales sheet as CSV. |
 | `lib/wasender.js` | WasenderAPI: the same sending and receiving on a QR-linked number. |
+| `lib/books.js` | The books: expenses, buying prices, stock and profit. |
 | `lib/ai.js` | Gemini (also reads photos, screenshots and voice notes); Groq as a fallback for text. |
 | `lib/db.js` | One Supabase table, `qr_kv` (see `schema.sql`). |
 
 Tests: `npm test` plays a whole day at a shop with WhatsApp, the AI and the store simulated.
+
+## Keeping the books (owner, in WhatsApp)
+
+The owner tells QuickReply what they paid for, by text or voice note ("bought 250 Panadol for 600k, transport 50k, rent 1m"). It reads the list back, and *OK* saves it (`lib/books.js`):
+
+- **Stock** goes into stock, with the transport to bring it added to its cost, so each product gets a buying price (averaged as new stock comes in). It is not a cost until it is sold.
+- **Running costs** (rent, electricity, salaries, airtime...) count in their month; rent can be for next month.
+- Each confirmed sale records its cost, so the evening report shows today's sales and profit on them, what was paid out, and the month's net profit. Low stock is flagged.
+- *expenses* lists the month, *remove 5* takes one out, and questions like "how much did I spend on transport?" are answered from the books.
+- *sheet* gives two links: sales (with cost and profit) and spending. They open in Excel, or stay live in Google Sheets with `=IMPORTDATA("link")`.
 
 ## Running it on WasenderAPI (while Meta is paused)
 
