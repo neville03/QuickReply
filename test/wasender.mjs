@@ -92,4 +92,9 @@ DEPS.store.delete('shop:ws'); const a0 = AI.length;
 await post(ev({ conversation: 'Hi' }, { remoteJid: '256700000001@s.whatsapp.net' }));
 check('a new owner\'s "hi" gets the welcome and setup steps, without the AI', /I'm QuickReply/.test(to('256700000001').slice(-1)[0]) && AI.length === a0, to('256700000001').slice(-1));
 
+const { sendDoc } = await import('../lib/wa.js');
+await sendDoc('256700000001', 'https://qr.test/api/doc?ref=QT-0001&t=x', 'QT-0001 Clinic.pdf', 'Quotation QT-0001');
+const sd = SENT.slice(-1)[0];
+check('a PDF goes out through WasenderAPI as a document link with its name and caption', sd.to === '+256700000001' && sd.documentUrl === 'https://qr.test/api/doc?ref=QT-0001&t=x' && sd.fileName === 'QT-0001 Clinic.pdf' && sd.text === 'Quotation QT-0001', sd);
+
 console.log('\n' + (n - fails) + ' of ' + n + ' passed'); if (fails) process.exit(1);

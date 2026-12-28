@@ -3,6 +3,13 @@
   "private": true,
   "type": "module",
   "description": "QuickReply: a WhatsApp sales agent for small businesses. It answers customers, follows up on leads, reports to the owner and checks mobile money payments.",
-  "scripts": { "test": "node test/flow.mjs && node test/wasender.mjs && node test/ai.mjs && node test/books.mjs" },
-  "engines": { "node": ">=20" }
+  "scripts": {
+    "test": "node test/flow.mjs && node test/wasender.mjs && node test/ai.mjs && node test/books.mjs && node test/docs.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  }
 }

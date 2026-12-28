@@ -28,6 +28,7 @@ Plain Node.js on Vercel, no framework and no dependencies.
 | `api/sheet.js` | The sales sheet as CSV. |
 | `lib/wasender.js` | WasenderAPI: the same sending and receiving on a QR-linked number. |
 | `lib/books.js` | The books: expenses, buying prices, stock and profit. |
+| `lib/docs.js`, `api/doc.js` | Branded quotations, invoices and receipts as PDFs (pdf-lib). |
 | `lib/ai.js` | Gemini (also reads photos, screenshots and voice notes); Groq as a fallback for text. |
 | `lib/db.js` | One Supabase table, `qr_kv` (see `schema.sql`). |
 
@@ -42,6 +43,16 @@ The owner tells QuickReply what they paid for, by text or voice note ("bought 25
 - Each confirmed sale records its cost, so the evening report shows today's sales and profit on them, what was paid out, and the month's net profit. Low stock is flagged.
 - *expenses* lists the month, *remove 5* takes one out, and questions like "how much did I spend on transport?" are answered from the books.
 - *sheet* gives two links: sales (with cost and profit) and spending. They open in Excel, or stay live in Google Sheets with `=IMPORTDATA("link")`.
+
+## Quotations, invoices and receipts (owner, in WhatsApp)
+
+Branded PDFs, made in the chat (`lib/docs.js`, served by `api/doc.js`):
+
+- **Letterhead, once:** the owner sends a photo of the logo, and the colour, TIN, bank details and address, by text or voice note. A sample PDF comes back; *OK* saves it.
+- **"Make a quotation for Kampala Family Clinic: 50 Panadol Extra, 20 ORS, delivery to Kira"** (text or voice note): prices come from the price list, the delivery fee from the delivery details. If a price is missing, it asks instead of guessing. The PDF arrives in the chat to forward to the client.
+- **invoice 14** turns quotation QT-0014 into an invoice (due in 7 days). **receipt 31** makes the receipt for INV-0031, marks it paid and records the sale (with its cost) in the books.
+- **documents** lists the recent ones; **send QT-14** sends one again.
+- Each PDF is made when its link is opened, from what is stored. The link carries a token (from `DOC_KEY`, or `SHEET_KEY` if that is not set), so other documents can't be guessed.
 
 ## Running it on WasenderAPI (while Meta is paused)
 
