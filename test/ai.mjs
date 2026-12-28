@@ -22,7 +22,12 @@ check('a bad key stops at once, with the reason in the log', CALLS.length === 1 
 DEPS.sleep = async () => { };
 delete process.env.GEMINI_MODEL; CALLS = [];
 rule = m => m === 'gemini-flash-lite-latest' ? [200, good] : m === 'gemini-2.5-flash' ? [404, {}] : [503, { error: { code: 503, message: 'The model is overloaded. Please try again later.' } }];
-check('Google busy: wait once, then try the next model', (await ask('t', { system: 's', input: 'x' })).ok === 1 && CALLS.map(c => c.model).join() === 'gemini-2.5-flash,gemini-flash-latest,gemini-flash-latest,gemini-flash-lite-latest', CALLS.map(c => c.model));
+check('Google busy and no Groq key: the next model, without waiting', (await ask('t', { system: 's', input: 'x' })).ok === 1 && CALLS.map(c => c.model).join() === 'gemini-2.5-flash,gemini-flash-latest,gemini-flash-lite-latest', CALLS.map(c => c.model));
+
+CALLS = []; process.env.GEMINI_MODEL = 'gemini-flash-lite-latest';
+rule = (m, b) => b.generationConfig.thinkingConfig ? [400, { error: { code: 400, message: 'Request contains an invalid argument.', status: 'INVALID_ARGUMENT' } }] : [200, good];
+check('"invalid argument" from a newer model: asked again without the thinking setting', (await ask('t', { system: 's', input: 'x' })).ok === 1 && CALLS.length === 2 && !CALLS[1].thinking, CALLS);
+delete process.env.GEMINI_MODEL;
 
 // Gemini down for good, Groq takes text; a retired Groq model falls through
 process.env.GROQ_API_KEY = 'q'; const GQ = [];
@@ -33,7 +38,8 @@ DEPS.fetch = async (url, o) => {
   if (b.model === 'openai/gpt-oss-120b') return new Response(JSON.stringify({ error: { message: 'The model `openai/gpt-oss-120b` does not exist', code: 'model_not_found' } }), { status: 404 });
   return new Response(JSON.stringify({ choices: [{ message: { content: '{"ok":2}' } }] }));
 };
-check('Gemini down: Groq answers, past a retired Groq model', (await ask('t', { system: 's', input: 'x' })).ok === 2 && GQ.join() === 'openai/gpt-oss-120b,llama-3.3-70b-versatile', GQ);
+const GM = []; const f0 = DEPS.fetch; DEPS.fetch = async (url, o) => { if (!url.includes('groq.com')) GM.push(url); return f0(url, o); };
+check('Gemini busy: a text message goes straight to Groq, past a retired Groq model', (await ask('t', { system: 's', input: 'x' })).ok === 2 && GM.length === 1 && GQ.join() === 'openai/gpt-oss-120b,llama-3.3-70b-versatile', { GM: GM.length, GQ });
 DEPS.fetch = gfetch; delete process.env.GROQ_API_KEY;
 
 console.log('\n' + (n - fails) + ' of ' + n + ' passed'); if (fails) process.exit(1);
