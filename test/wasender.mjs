@@ -80,4 +80,9 @@ await post(ev({ conversation: 'report' }, { remoteJid: '256700000001@s.whatsapp.
 check('the report lists who is waiting', /2 waiting for you/.test(to('256700000001').slice(-1)[0]), to('256700000001').slice(-1));
 delete process.env.WS_DAILY_MAX;
 
+// a brand-new shop: the owner's "hi" gets the welcome, without the AI
+DEPS.store.delete('shop:ws'); const a0 = AI.length;
+await post(ev({ conversation: 'Hi' }, { remoteJid: '256700000001@s.whatsapp.net' }));
+check('a new owner\'s "hi" gets the welcome and setup steps, without the AI', /I'm QuickReply/.test(to('256700000001').slice(-1)[0]) && AI.length === a0, to('256700000001').slice(-1));
+
 console.log('\n' + (n - fails) + ' of ' + n + ' passed'); if (fails) process.exit(1);
