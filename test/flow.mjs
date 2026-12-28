@@ -56,12 +56,13 @@ NOW += 5 * 60e3; await handle([msg(BRENDA, '', { type: 'image', mediaId: 'MED1',
 const cb = DEPS.store.get('chat:P1:' + BRENDA);
 check('the screenshot is read: a payment claim with the TID and the order, not confirmed', cb.stage === 'paid_claimed' && cb.claims[0].tid === '81234567890' && cb.claims[0].ok === false && cb.order.total === 100000 && AI.slice(-1)[0].files.length === 1, cb);
 check('the agent never says the payment is confirmed', !/confirmed/i.test(lastTo(BRENDA)) || /will confirm/i.test(lastTo(BRENDA)), lastTo(BRENDA));
+check('the owner is told straight away to check the payment, with the TID, the order and how to confirm', /Payment to check #1/.test(lastTo(OWNER)) && /81234567890/.test(lastTo(OWNER)) && /#1 paid/.test(lastTo(OWNER)) && shop().hand.find(h => h.n === 1).kind === 'pay', lastTo(OWNER));
 
 // 3. a question only the owner can answer goes to the owner, and the owner's answer goes back
 await handle([msg(CORP, 'Can I get a discount for 20 sets for our company party?', { name: 'Kato' })]);
-check('a discount request is passed to the owner as Needs you #1', /Needs you #1/.test(lastTo(OWNER)) && /20 gift sets/.test(lastTo(OWNER)) && shop().hand[0].open, lastTo(OWNER));
-await handle([msg(OWNER, '#1 yes 10% off for 20')]);
-check('"#1 answer" reaches the customer from the shop, and closes it', /10% off/.test(lastTo(CORP)) && !shop().hand[0].open && /Sent to Kato/.test(lastTo(OWNER)), { c: lastTo(CORP), o: lastTo(OWNER) });
+check('a discount request is passed to the owner as Needs you #2', /Needs you #2/.test(lastTo(OWNER)) && /20 gift sets/.test(lastTo(OWNER)) && shop().hand.find(h => h.n === 2).open, lastTo(OWNER));
+await handle([msg(OWNER, '#2 yes 10% off for 20')]);
+check('"#2 answer" reaches the customer from the shop, and closes it', /10% off/.test(lastTo(CORP)) && !shop().hand.find(h => h.n === 2).open && /Sent to Kato/.test(lastTo(OWNER)), { c: lastTo(CORP), o: lastTo(OWNER) });
 
 // 4. a lead goes quiet and gets one follow-up
 await handle([msg(DAN, 'How much is Oud Royale?', { name: 'Daniel' })]);
@@ -77,6 +78,7 @@ const rc = lastTo(OWNER);
 check('MoMo check: Brenda matches, the 40,000 is money with no order', /1 match/.test(rc) && /Brenda/.test(rc) && /Money with no order:\* UGX 40,000/.test(rc) && /Reply \*OK\*/.test(rc), rc);
 await handle([msg(OWNER, 'ok')]);
 check('OK records both sales and tells Brenda her payment is confirmed', shop().sales.length === 2 && /confirmed by the shop/.test(lastTo(BRENDA)) && DEPS.store.get('chat:P1:' + BRENDA).stage === 'paid', { s: shop().sales, b: lastTo(BRENDA) });
+check('pasting the MoMo message and OK also closes the payment check', !shop().hand.find(h => h.n === 1).open);
 
 // 6. a customer whose payment the owner already pasted is confirmed at once
 DEPS.store.get('shop:P1').payments.push({ tid: '99999999', amount: 140000, at: NOW });

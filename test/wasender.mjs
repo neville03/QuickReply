@@ -39,6 +39,13 @@ await post(ev({ conversation: 'How much is Oud Royale?' }, { remoteJid: '2567721
 check('a customer is answered through WasenderAPI', /95,000/.test(to('256772111111').slice(-1)[0] || ''), SENT.slice(-1));
 await post(ev({ imageMessage: { mimetype: 'image/jpeg', caption: '' } }, { remoteJid: '256772111111@s.whatsapp.net' }));
 check('a payment screenshot is decrypted and read', AI.slice(-1)[0].files.length === 1 && DEPS.store.get('chat:ws:256772111111').claims[0].tid === '81234567890', AI.slice(-1)[0]);
+const pay = to('256700000001').slice(-1)[0] || '', pn = (pay.match(/Payment to check #(\d+)/) || [])[1];
+check('the owner is asked to check the payment straight away', !!pn && /81234567890/.test(pay) && /95,000/.test(pay), pay);
+await post(ev({ conversation: '#' + pn + ' paid' }, { remoteJid: '256700000001@s.whatsapp.net' }));
+const bc = DEPS.store.get('chat:ws:256772111111'), sh = DEPS.store.get('shop:ws');
+check('"#n paid": the customer is told it is confirmed, and the sale is saved', /confirmed by the shop/.test(to('256772111111').slice(-1)[0]) && bc.claims[0].ok && sh.sales.some(x => x.tid === '81234567890' && x.amount === 95000) && /Confirmed/.test(to('256700000001').slice(-1)[0]), { c: to('256772111111').slice(-1), o: to('256700000001').slice(-1) });
+await post(ev({ conversation: '#' + pn + ' paid' }, { remoteJid: '256700000001@s.whatsapp.net' }));
+check('confirming twice does not save it twice', DEPS.store.get('shop:ws').sales.filter(x => x.tid === '81234567890').length === 1 && /already confirmed/.test(to('256700000001').slice(-1)[0]), to('256700000001').slice(-1));
 await post(ev({ conversation: 'Hello, do you deliver?' }, { remoteJid: '1234567@lid', name: 'Joan' }));
 check('a chat with a hidden number (@lid) is answered on the real number', to('256772999999').length === 1);
 const before = SENT.length;
